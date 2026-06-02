@@ -1,9 +1,9 @@
 // main.js — app entry. Owns the single source of truth (state), wires the UI to the
 // scene, and rebuilds the structure whenever state changes.
 
-import { createScene } from './scene.js';
-import { STRUCTURES } from './structures.js';
-import { buildStructure, runAPFSelfCheck } from './builder.js';
+import { createScene } from './render/scene.js';
+import { STRUCTURES } from './data/structures.js';
+import { buildStructure, runAPFSelfCheck } from './render/builder.js';
 import { createUI } from './ui.js';
 
 // Sanity-check the physics once at startup (logs a table; asserts in the console).
