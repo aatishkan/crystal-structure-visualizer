@@ -1,0 +1,15 @@
+# Secrets — Phase 2 backend. The real key must NEVER be committed.
+.env
+server/.env
+
+# Python (Phase 2)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
