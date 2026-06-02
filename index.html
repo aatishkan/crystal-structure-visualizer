@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crystal Packing — Structure Visualizer</title>
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <!--
+    Three.js via a pinned ES-module importmap. No build step.
+    Pinning a specific version keeps the OrbitControls / addons import path stable
+    ("three/addons/...") instead of the older global "examples/js" script tags.
+  -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- 3D viewport fills the window; the panel floats over it. -->
+  <div id="viewport"></div>
+
+  <aside id="panel">
+    <header class="panel-head">
+      <h1>CRYSTAL PACKING</h1>
+      <p class="subtitle">metallic unit cells · ball-and-stick ⟷ hard-sphere</p>
+    </header>
+
+    <section class="control-group">
+      <label class="group-label">Structure</label>
+      <div id="structure-buttons" class="seg seg-4">
+        <button data-structure="SC">SC</button>
+        <button data-structure="BCC">BCC</button>
+        <button data-structure="FCC">FCC</button>
+        <button data-structure="HCP">HCP</button>
+      </div>
+    </section>
+
+    <section class="control-group">
+      <label class="group-label">Display mode</label>
+      <div id="mode-buttons" class="seg seg-2">
+        <button data-mode="ball-stick">Ball &amp; stick</button>
+        <button data-mode="hard-sphere">Hard sphere</button>
+      </div>
+      <p id="mode-hint" class="hint"></p>
+    </section>
+
+    <section class="control-group toggles">
+      <label class="switch"><input type="checkbox" id="toggle-edges" checked /> <span>Unit-cell edges</span></label>
+      <label class="switch"><input type="checkbox" id="toggle-bonds" checked /> <span>Bonds</span></label>
+      <label class="switch"><input type="checkbox" id="toggle-rotate" /> <span>Auto-rotate</span></label>
+    </section>
+
+    <section class="control-group readout">
+      <label class="group-label">Readout · <span id="readout-name">—</span></label>
+      <dl>
+        <dt>Atoms / cell</dt><dd id="ro-atoms">—</dd>
+        <dt>Coordination №</dt><dd id="ro-cn">—</dd>
+        <dt>Packing factor</dt><dd id="ro-apf">—</dd>
+        <dt>Radius ↔ a</dt><dd id="ro-relation">—</dd>
+        <dt>Examples</dt><dd id="ro-examples">—</dd>
+      </dl>
+    </section>
+
+    <section class="control-group legend">
+      <label class="group-label">Legend</label>
+      <div class="legend-row"><span class="swatch swatch-corner"></span> Corner / shared atoms</div>
+      <div class="legend-row"><span class="swatch swatch-defining"></span> Defining atoms <span id="legend-defining-note" class="muted"></span></div>
+    </section>
+
+    <footer class="panel-foot">
+      <span>Drag to rotate · scroll to zoom</span>
+    </footer>
+  </aside>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
