@@ -1,49 +1,78 @@
-// main.js — app entry. Owns the single source of truth (state), wires the UI to the
-// scene, and rebuilds the structure whenever state changes.
+// main.js — app entry. One shared 3D viewer; tabs swap the active structure, and each
+// tab's teaching content + density indicator update to match. Single source of truth = state.
 
 import { createScene } from './render/scene.js';
-import { STRUCTURES } from './data/structures.js';
+import { STRUCTURES, STRUCTURE_ORDER } from './data/structures.js';
 import { buildStructure, runAPFSelfCheck } from './render/builder.js';
-import { createUI } from './ui.js';
+import { createTabs } from './ui/tabs.js';
+import { createViewerControls } from './ui/viewerControls.js';
+import { createDensityBar } from './ui/densityBar.js';
+import { createStructurePanel } from './ui/structurePanel.js';
 
 // Sanity-check the physics once at startup (logs a table; asserts in the console).
 runAPFSelfCheck(STRUCTURES);
 
 const state = {
-  structure: 'BCC',     // start on BCC: clearest "corner vs defining" teaching cue
+  structure: 'FCC',     // FCC is the structure we author & review first
   mode: 'ball-stick',   // 'ball-stick' | 'hard-sphere'
   edges: true,
   bonds: true,
   rotate: false,
 };
 
-const viewport = document.getElementById('viewport');
-const view = createScene(viewport);
-const ui = createUI({ onChange });
+// ---- shared 3D viewer (reuses the existing engine, unchanged) ----
+const view = createScene(document.getElementById('viewer'));
 
-// Rebuild the 3D structure and refresh the panel to match `state`.
-function rebuild() {
+// ---- components ----
+const contentCol = document.getElementById('content-col');
+const panel = createStructurePanel({ actions: { setMode } });
+contentCol.append(panel.el);
+
+const controls = createViewerControls({ onChange });
+document.getElementById('viewer-controls').append(controls.el);
+
+const density = createDensityBar(STRUCTURES, STRUCTURE_ORDER);
+document.getElementById('density').append(density.el);
+
+const tabs = createTabs(STRUCTURE_ORDER, STRUCTURES, selectStructure);
+document.getElementById('tabs').append(tabs.el);
+
+// Rebuild the 3D scene from state (same pattern as the original main.js).
+function refreshViewer() {
   const structure = STRUCTURES[state.structure];
-
-  // Clear the previous structure group.
   view.contentGroup.clear();
-
-  // Build and add the new one.
   const group = buildStructure(structure, state.mode);
   group.getObjectByName('edges').visible = state.edges;
-  // Bonds only make sense in ball-and-stick mode.
   group.getObjectByName('bonds').visible = state.bonds && state.mode === 'ball-stick';
   view.contentGroup.add(group);
-
   view.setAutoRotate(state.rotate);
-  ui.syncControls(state);
-  ui.updateReadout(structure);
+  controls.sync(state);
 }
 
-// Single change handler: merge the patch, then rebuild.
+function refreshPanel() {
+  panel.render(STRUCTURES[state.structure], state);
+}
+
+// Switch tabs: update the active structure everywhere.
+function selectStructure(key) {
+  state.structure = key;
+  tabs.setActive(key);
+  density.setActive(key);
+  contentCol.setAttribute('aria-labelledby', `tab-${key}`);
+  refreshPanel();
+  refreshViewer();
+}
+
+// Viewer-control changes (mode / edges / bonds / rotate). The packing-factor explainer
+// reacts to mode, so re-render the panel too.
 function onChange(patch) {
   Object.assign(state, patch);
-  rebuild();
+  refreshViewer();
+  refreshPanel();
 }
 
-rebuild();
+function setMode(mode) {
+  onChange({ mode });
+}
+
+selectStructure(state.structure);

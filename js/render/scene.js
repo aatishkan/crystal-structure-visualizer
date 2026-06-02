@@ -22,7 +22,9 @@ export function createScene(container) {
   // ---- renderer ----
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(container.clientWidth, container.clientHeight);
+  // updateStyle = false: don't write inline px width/height onto the canvas. CSS sizes it
+  // to 100% of the container, so the container can shrink freely (responsive layouts).
+  renderer.setSize(container.clientWidth, container.clientHeight, false);
   container.appendChild(renderer.domElement);
 
   // ---- lights ----
@@ -56,7 +58,7 @@ export function createScene(container) {
     const h = container.clientHeight;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
+    renderer.setSize(w, h, false);  // keep CSS in charge of the canvas's display size
   }
   window.addEventListener('resize', onResize);
 
