@@ -32,7 +32,8 @@ const atomMat = {
   corner: new THREE.MeshStandardMaterial({ color: COLOR.corner, metalness: 0.25, roughness: 0.45 }),
   defining: new THREE.MeshStandardMaterial({ color: COLOR.defining, metalness: 0.25, roughness: 0.45 }),
 };
-const bondMat = new THREE.MeshStandardMaterial({ color: COLOR.bond, metalness: 0.1, roughness: 0.7 });
+// transparent so the hard-sphere morph can fade bonds out (opacity tweened in main.js).
+const bondMat = new THREE.MeshStandardMaterial({ color: COLOR.bond, metalness: 0.1, roughness: 0.7, transparent: true });
 const edgeMat = new THREE.LineBasicMaterial({ color: COLOR.edge });
 
 // ---------------------------------------------------------------------------
@@ -155,18 +156,23 @@ function buildEdges(structure) {
 }
 
 // ---------------------------------------------------------------------------
-// Public: build the full structure group for a given display mode.
-// mode = 'ball-stick' | 'hard-sphere'
+// Public: build the full structure group.
+//
+// Atoms are always built at the small BALL_RADIUS. The ball-and-stick ↔ hard-sphere
+// MORPH is done at runtime (main.js) by scaling each atom mesh up to its contact radius
+// — group.userData.contactScale is that target scale (uniform per structure, since the
+// contact radius rOverA·a and BALL_RADIUS are both proportional to a). This keeps the
+// physics identical to before while letting the toggle animate.
 // ---------------------------------------------------------------------------
-export function buildStructure(structure, mode) {
+export function buildStructure(structure) {
   const positions = atomPositions(structure);
   const group = new THREE.Group();
+  group.userData.contactScale = (structure.rOverA * A) / BALL_RADIUS;
 
   // Atoms ---------------------------------------------------------------
   const atoms = new THREE.Group();
   atoms.name = 'atoms';
-  const radius = mode === 'hard-sphere' ? structure.rOverA * A : BALL_RADIUS;
-  const sphereGeo = new THREE.SphereGeometry(radius, SPHERE_SEGMENTS, SPHERE_SEGMENTS);
+  const sphereGeo = new THREE.SphereGeometry(BALL_RADIUS, SPHERE_SEGMENTS, SPHERE_SEGMENTS);
   for (const { v, role } of positions) {
     const mesh = new THREE.Mesh(sphereGeo, atomMat[role]);
     mesh.position.copy(v);

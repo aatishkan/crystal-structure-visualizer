@@ -1,74 +1,126 @@
-// main.js — app entry. One shared 3D viewer; tabs swap the active structure, and each
-// tab's teaching content + density indicator update to match. Single source of truth = state.
+// main.js — app entry for the fullscreen-viewer design.
+//
+// The 3D viewer is the product. Everything else is a quiet overlay: a structure dropdown,
+// a corner HUD readout, a control bar (hero hard-sphere toggle + edges/bonds/spin), and a
+// collapsible "Explain this" drawer. The hard-sphere toggle is animated: atoms grow until
+// they touch (the morph), so packing density is something you SEE, not read.
 
 import { createScene } from './render/scene.js';
 import { STRUCTURES, STRUCTURE_ORDER } from './data/structures.js';
 import { buildStructure, runAPFSelfCheck } from './render/builder.js';
-import { createTabs } from './ui/tabs.js';
+import { createStructureSelect } from './ui/structureSelect.js';
+import { createHUD } from './ui/hud.js';
 import { createViewerControls } from './ui/viewerControls.js';
-import { createDensityBar } from './ui/densityBar.js';
-import { createStructurePanel } from './ui/structurePanel.js';
+import { createExplainPanel } from './ui/explainPanel.js';
 
 // Sanity-check the physics once at startup (logs a table; asserts in the console).
 runAPFSelfCheck(STRUCTURES);
 
 const state = {
-  structure: 'FCC',     // FCC is the structure we author & review first
+  structure: 'FCC',
   mode: 'ball-stick',   // 'ball-stick' | 'hard-sphere'
   edges: true,
   bonds: true,
   rotate: false,
 };
 
-// ---- shared 3D viewer (reuses the existing engine, unchanged) ----
+// ---- shared 3D viewer (existing engine, unchanged) ----
 const view = createScene(document.getElementById('viewer'));
 
+// ---- morph state: 0 = ball-and-stick, 1 = hard-sphere ----
+let morphT = 0;
+let morphRAF = null;
+let currentGroup = null;
+
 // ---- components ----
-const contentCol = document.getElementById('content-col');
-const panel = createStructurePanel({ actions: { setMode } });
-contentCol.append(panel.el);
+const picker = createStructureSelect(STRUCTURE_ORDER, STRUCTURES, selectStructure);
+document.getElementById('picker-slot').append(picker.el);
+
+const hud = createHUD();
+document.getElementById('hud-slot').append(hud.el);
 
 const controls = createViewerControls({ onChange });
-document.getElementById('viewer-controls').append(controls.el);
+const explain = createExplainPanel({ actions: { setMode } });
 
-const density = createDensityBar(STRUCTURES, STRUCTURE_ORDER);
-document.getElementById('density').append(density.el);
+const controlSlot = document.getElementById('control-slot');
+controlSlot.append(controls.el, explain.trigger);
+document.body.append(explain.drawer);
 
-const tabs = createTabs(STRUCTURE_ORDER, STRUCTURES, selectStructure);
-document.getElementById('tabs').append(tabs.el);
+// ---------------------------------------------------------------------------
+// Morph: scale every atom from BALL_RADIUS up to its contact radius, fade bonds.
+// ---------------------------------------------------------------------------
+function applyMorph() {
+  if (!currentGroup) return;
+  const contactScale = currentGroup.userData.contactScale;
+  const scale = 1 + (contactScale - 1) * morphT;
 
-// Rebuild the 3D scene from state (same pattern as the original main.js).
-function refreshViewer() {
-  const structure = STRUCTURES[state.structure];
+  for (const atom of currentGroup.getObjectByName('atoms').children) {
+    atom.scale.setScalar(scale);
+  }
+  // Bonds fade out as the spheres grow (shared material → set once is enough).
+  const bonds = currentGroup.getObjectByName('bonds');
+  if (bonds.children.length) bonds.children[0].material.opacity = 1 - morphT;
+}
+
+const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+
+function animateMorphTo(target) {
+  if (morphRAF) cancelAnimationFrame(morphRAF);
+  const from = morphT;
+  const start = performance.now();
+  const duration = 450;
+  function step(now) {
+    const t = Math.min(1, (now - start) / duration);
+    morphT = from + (target - from) * easeOutCubic(t);
+    applyMorph();
+    morphRAF = t < 1 ? requestAnimationFrame(step) : null;
+  }
+  morphRAF = requestAnimationFrame(step);
+}
+
+// ---------------------------------------------------------------------------
+// Build / rebuild the 3D structure (on structure change — no morph animation).
+// ---------------------------------------------------------------------------
+function buildViewer() {
   view.contentGroup.clear();
-  const group = buildStructure(structure, state.mode);
-  group.getObjectByName('edges').visible = state.edges;
-  group.getObjectByName('bonds').visible = state.bonds && state.mode === 'ball-stick';
-  view.contentGroup.add(group);
+  currentGroup = buildStructure(STRUCTURES[state.structure]);
+  view.contentGroup.add(currentGroup);
+  currentGroup.getObjectByName('edges').visible = state.edges;
+  currentGroup.getObjectByName('bonds').visible = state.bonds;
   view.setAutoRotate(state.rotate);
+
+  // Snap to the current mode (so switching structure while in hard-sphere stays hard).
+  if (morphRAF) { cancelAnimationFrame(morphRAF); morphRAF = null; }
+  morphT = state.mode === 'hard-sphere' ? 1 : 0;
+  applyMorph();
+}
+
+function refreshOverlays() {
   controls.sync(state);
+  hud.update(STRUCTURES[state.structure], state.mode);
+  explain.render(STRUCTURES[state.structure], state);
 }
 
-function refreshPanel() {
-  panel.render(STRUCTURES[state.structure], state);
-}
-
-// Switch tabs: update the active structure everywhere.
+// ---- structure dropdown ----
 function selectStructure(key) {
   state.structure = key;
-  tabs.setActive(key);
-  density.setActive(key);
-  contentCol.setAttribute('aria-labelledby', `tab-${key}`);
-  refreshPanel();
-  refreshViewer();
+  picker.setValue(key);
+  buildViewer();
+  refreshOverlays();
 }
 
-// Viewer-control changes (mode / edges / bonds / rotate). The packing-factor explainer
-// reacts to mode, so re-render the panel too.
+// ---- control-bar changes (mode / edges / bonds / spin) ----
 function onChange(patch) {
+  const prevMode = state.mode;
   Object.assign(state, patch);
-  refreshViewer();
-  refreshPanel();
+
+  if ('edges' in patch) currentGroup.getObjectByName('edges').visible = state.edges;
+  if ('bonds' in patch) currentGroup.getObjectByName('bonds').visible = state.bonds;
+  if ('rotate' in patch) view.setAutoRotate(state.rotate);
+  if ('mode' in patch && patch.mode !== prevMode) {
+    animateMorphTo(state.mode === 'hard-sphere' ? 1 : 0);
+  }
+  refreshOverlays();
 }
 
 function setMode(mode) {

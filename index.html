@@ -2,14 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>How Atoms Pack — Crystal Structure Explorer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>How Atoms Pack — Crystal Structure Viewer</title>
   <link rel="stylesheet" href="css/styles.css" />
 
   <!--
     Three.js via a pinned ES-module importmap. No build step.
-    Pinning a specific version keeps the OrbitControls / addons import path stable
-    ("three/addons/...") instead of the older global "examples/js" script tags.
+    Pinning a specific version keeps the OrbitControls / addons import path stable.
   -->
   <script type="importmap">
   {
@@ -21,28 +20,20 @@
   </script>
 </head>
 <body>
-  <header id="app-header">
-    <h1>How Atoms Pack</h1>
-    <p class="tagline">
-      A first look at the four common ways atoms stack inside metals.
-      Pick a structure, spin it around, and grow the atoms until they touch.
-    </p>
-  </header>
+  <!-- The 3D viewer fills the whole screen; the overlay floats on top of it. -->
+  <div id="viewer"></div>
 
-  <!-- Tab bar is generated from the structure data in js/ui/tabs.js -->
-  <nav id="tabs"></nav>
+  <!-- Overlay: pointer-events are off here and re-enabled per interactive control,
+       so drag-rotate / scroll-zoom on the viewer underneath keep working. -->
+  <div id="overlay">
+    <div id="picker-slot" class="overlay-tl">
+      <p class="brand">How Atoms Pack</p>
+    </div>
 
-  <main id="app">
-    <!-- Left: the shared 3D viewer + its controls + the persistent density bar -->
-    <section id="viewer-col" aria-label="3D viewer and controls">
-      <div id="viewer"></div>
-      <div id="viewer-controls"></div>
-      <div id="density"></div>
-    </section>
+    <div id="hud-slot" class="overlay-tr"></div>
 
-    <!-- Right: the teaching content for the active structure (generated per tab) -->
-    <section id="content-col" role="tabpanel" tabindex="0"></section>
-  </main>
+    <div id="control-slot" class="overlay-bottom"></div>
+  </div>
 
   <script type="module" src="js/main.js"></script>
 </body>
