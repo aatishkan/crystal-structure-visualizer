@@ -362,7 +362,7 @@ html, body {
   /* keep the dropdown clear of the top-right HUD; truncate the long label */
   .picker__select {
     min-width: 0;
-    max-width: 50vw;
+    max-width: 42vw;
     font-size: 13px;
     padding: 8px 10px;
     overflow: hidden;
@@ -370,7 +370,9 @@ html, body {
     white-space: nowrap;
   }
 
-  .hud { min-width: 0; padding: 9px 11px; }
+  /* cap the HUD width so its hard-sphere "% empty" caption wraps instead of
+     widening leftward into the dropdown */
+  .hud { min-width: 0; max-width: 50vw; padding: 9px 11px; }
   .hud__abbr { font-size: 15px; }
   .hud__full { display: none; }
   .hud__stats dt { font-size: 10px; }
