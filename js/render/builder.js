@@ -156,6 +156,111 @@ function buildEdges(structure) {
 }
 
 // ---------------------------------------------------------------------------
+// Fractional-atoms support: unit-cell wall planes + the exact in-cell fraction.
+//
+// The "fractional atoms" view clips each atom to the cell. Both the clipping AND the
+// arithmetic readout come from the SAME wall set, so the number and the wedge can't
+// disagree. Fractions are derived in closed form — never hardcoded, never sampled.
+// ---------------------------------------------------------------------------
+
+// The cell's bounding walls as THREE.Plane (inward-pointing normals), from geometry.
+function cellWalls(structure) {
+  const walls = [];
+  if (structure.lattice === 'cubic') {
+    const h = A / 2;
+    for (const f of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      // wall at +f·h has inward normal -f; constant h so the plane passes through f·h
+      walls.push(new THREE.Plane(new THREE.Vector3(-f[0], -f[1], -f[2]), h));
+    }
+    return walls;
+  }
+  if (structure.lattice === 'hcp') {
+    const apothem = A * Math.cos(Math.PI / 6);          // centre→side distance
+    for (let m = 0; m < 6; m++) {
+      const phi = Math.PI / 6 + (m * Math.PI) / 3;       // 30°,90°,…,330° (edge midpoints)
+      walls.push(new THREE.Plane(new THREE.Vector3(-Math.cos(phi), 0, -Math.sin(phi)), apothem));
+    }
+    const hc = (structure.cOverA * A) / 2;
+    walls.push(new THREE.Plane(new THREE.Vector3(0, -1, 0), hc)); // top cap
+    walls.push(new THREE.Plane(new THREE.Vector3(0, 1, 0), hc));  // bottom cap
+    return walls;
+  }
+  throw new Error(`cellWalls: unknown lattice ${structure.lattice}`);
+}
+
+const WALL_EPS = 1e-6;
+
+// The walls a point sits exactly on (its centre lies in the plane).
+function wallsAt(point, walls) {
+  return walls.filter((w) => Math.abs(w.distanceToPoint(point)) < WALL_EPS);
+}
+
+// Solid angle (steradians) of the in-cell cone formed by these inward wall normals.
+// Closed form for 0–3 walls — cube and hexagonal-prism vertices are 3-valent, so this
+// covers every atom in these cells (and fails loudly if a future cell needs more).
+function coneSolidAngle(normals) {
+  const n = normals.length;
+  const TAU = 2 * Math.PI;
+  if (n === 0) return 2 * TAU;        // 4π — whole sphere (interior atom)
+  if (n === 1) return TAU;            // 2π — hemisphere (face)
+  const ang = (a, b) => a.angleTo(b);
+  if (n === 2) return TAU - 2 * ang(normals[0], normals[1]);  // wedge (edge)
+  if (n === 3) {
+    // spherical excess of the triangle = 2π − Σ(pairwise normal angles)
+    return TAU - (ang(normals[0], normals[1]) + ang(normals[0], normals[2]) + ang(normals[1], normals[2]));
+  }
+  throw new Error(`coneSolidAngle: ${n}-wall vertex unsupported (non 3-valent)`);
+}
+
+// In-cell visible fraction of an atom whose centre sits on `wallsOn`.
+function atomFraction(wallsOn) {
+  return coneSolidAngle(wallsOn.map((w) => w.normal)) / (4 * Math.PI);
+}
+
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+const FRACTION_GLYPH = {
+  '1/8': '⅛', '1/6': '⅙', '1/4': '¼', '1/3': '⅓', '3/8': '⅜',
+  '1/2': '½', '5/8': '⅝', '2/3': '⅔', '3/4': '¾',
+};
+
+// Exact rational recognition (tight ε) → glyph; null for a whole atom; decimal otherwise.
+// This is exact recognition, not nearest-fraction snapping (a wrong value won't match).
+function fractionLabel(f) {
+  if (Math.abs(f - 1) < 1e-9) return null;
+  for (let q = 2; q <= 12; q++) {
+    const p = Math.round(f * q);
+    if (p >= 1 && Math.abs(f - p / q) < 1e-9) {
+      const g = gcd(p, q);
+      const key = `${p / g}/${q / g}`;
+      return FRACTION_GLYPH[key] || key;
+    }
+  }
+  return f.toFixed(3);
+}
+
+// Build the "8 × ⅛ + 6 × ½ = 4" string from the actual atoms, grouped by their fraction.
+function sharesBreakdown(positions, walls, atomsPerCell) {
+  const groups = new Map(); // fraction → { f, count }
+  let total = 0;
+  for (const { v } of positions) {
+    const f = atomFraction(wallsAt(v, walls));
+    total += f;
+    const key = f.toFixed(6);
+    if (!groups.has(key)) groups.set(key, { f, count: 0 });
+    groups.get(key).count += 1;
+  }
+  console.assert(Math.abs(total - atomsPerCell) < 1e-6,
+    `fractional shares sum ${total} ≠ atoms/cell ${atomsPerCell}`);
+  const terms = [...groups.values()]
+    .sort((a, b) => a.f - b.f)
+    .map(({ f, count }) => {
+      const label = fractionLabel(f);
+      return label ? `${count} × ${label}` : `${count}`;
+    });
+  return `${terms.join(' + ')} = ${atomsPerCell}`;
+}
+
+// ---------------------------------------------------------------------------
 // Public: build the full structure group.
 //
 // Atoms are always built at the small BALL_RADIUS. The ball-and-stick ↔ hard-sphere
@@ -166,8 +271,12 @@ function buildEdges(structure) {
 // ---------------------------------------------------------------------------
 export function buildStructure(structure) {
   const positions = atomPositions(structure);
+  const walls = cellWalls(structure);
   const group = new THREE.Group();
   group.userData.contactScale = (structure.rOverA * A) / BALL_RADIUS;
+  // For the fractional-atoms view (read by render/fractional.js + the HUD).
+  group.userData.cellPlanes = walls;
+  group.userData.shares = sharesBreakdown(positions, walls, structure.atomsPerCell);
 
   // Atoms ---------------------------------------------------------------
   const atoms = new THREE.Group();
@@ -176,6 +285,9 @@ export function buildStructure(structure) {
   for (const { v, role } of positions) {
     const mesh = new THREE.Mesh(sphereGeo, atomMat[role]);
     mesh.position.copy(v);
+    // Stashed so the fractional view can clip/cap this atom by the walls it sits on.
+    mesh.userData.role = role;
+    mesh.userData.wallsOn = wallsAt(v, walls);
     atoms.add(mesh);
   }
   group.add(atoms);

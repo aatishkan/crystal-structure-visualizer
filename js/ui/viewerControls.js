@@ -17,6 +17,7 @@ export function createViewerControls({ onChange }) {
     <div class="ctrl-group" role="group" aria-label="Display options">
       <button type="button" class="ctrl" data-act="edges" aria-pressed="true">Cell edges</button>
       <button type="button" class="ctrl" data-act="bonds" aria-pressed="true">Bonds</button>
+      <button type="button" class="ctrl" data-act="fractional" aria-pressed="false">Atom shares</button>
     </div>
     <button type="button" class="ctrl ctrl--quiet" data-act="spin" aria-pressed="false">Spin</button>
   `;
@@ -29,6 +30,7 @@ export function createViewerControls({ onChange }) {
   btn('edges').addEventListener('click', () => onChange({ edges: !pressed(btn('edges')) }));
   btn('bonds').addEventListener('click', () => onChange({ bonds: !pressed(btn('bonds')) }));
   btn('spin').addEventListener('click', () => onChange({ rotate: !pressed(btn('spin')) }));
+  btn('fractional').addEventListener('click', () => onChange({ fractional: !pressed(btn('fractional')) }));
 
   function setPressed(act, on) {
     const b = btn(act);
@@ -42,6 +44,7 @@ export function createViewerControls({ onChange }) {
     setPressed('edges', state.edges);
     setPressed('bonds', state.bonds);
     setPressed('spin', state.rotate);
+    setPressed('fractional', state.fractional);
 
     // Bonds are a ball-and-stick cue; in hard-sphere mode they're faded out, so disable.
     const bondsBtn = btn('bonds');

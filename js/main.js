@@ -8,6 +8,7 @@
 import { createScene } from './render/scene.js';
 import { STRUCTURES, STRUCTURE_ORDER } from './data/structures.js';
 import { buildStructure, runAPFSelfCheck } from './render/builder.js';
+import { setFractional } from './render/fractional.js';
 import { createStructureSelect } from './ui/structureSelect.js';
 import { createHUD } from './ui/hud.js';
 import { createViewerControls } from './ui/viewerControls.js';
@@ -22,6 +23,7 @@ const state = {
   edges: true,
   bonds: true,
   rotate: false,
+  fractional: false,    // show only each atom's in-cell share; persists across switches
 };
 
 // ---- shared 3D viewer (existing engine, unchanged) ----
@@ -93,11 +95,15 @@ function buildViewer() {
   if (morphRAF) { cancelAnimationFrame(morphRAF); morphRAF = null; }
   morphT = state.mode === 'hard-sphere' ? 1 : 0;
   applyMorph();
+
+  // Re-apply the fractional view to the freshly built group (toggle persists across switches).
+  setFractional(currentGroup, state.fractional);
 }
 
 function refreshOverlays() {
   controls.sync(state);
-  hud.update(STRUCTURES[state.structure], state.mode);
+  hud.update(STRUCTURES[state.structure], state.mode,
+    state.fractional ? currentGroup.userData.shares : null);
   explain.render(STRUCTURES[state.structure], state);
 }
 
@@ -117,6 +123,7 @@ function onChange(patch) {
   if ('edges' in patch) currentGroup.getObjectByName('edges').visible = state.edges;
   if ('bonds' in patch) currentGroup.getObjectByName('bonds').visible = state.bonds;
   if ('rotate' in patch) view.setAutoRotate(state.rotate);
+  if ('fractional' in patch) setFractional(currentGroup, state.fractional);
   if ('mode' in patch && patch.mode !== prevMode) {
     animateMorphTo(state.mode === 'hard-sphere' ? 1 : 0);
   }

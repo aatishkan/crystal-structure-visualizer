@@ -21,6 +21,9 @@ export function createScene(container) {
 
   // ---- renderer ----
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  // Enables per-material clippingPlanes for the fractional-atoms view. Inert (no visual
+  // change) while every material's clippingPlanes is null, so the default view is unaffected.
+  renderer.localClippingEnabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   // updateStyle = false: don't write inline px width/height onto the canvas. CSS sizes it
   // to 100% of the container, so the container can shrink freely (responsive layouts).

@@ -122,6 +122,20 @@ html, body {
 .hud__stats dt { margin: 0; font-size: 11px; color: var(--text-muted); }
 .hud__stats dd { margin: 0; font-family: var(--mono); font-size: 13px; color: var(--text); }
 .hud__apf { color: var(--accent); }
+
+/* fractional-atoms breakdown — hidden unless the view is on (so the default HUD is
+   byte-for-byte unchanged). Selectors out-specify `.hud__stats > div { display:flex }`. */
+.hud__stats > .hud__shares-row { display: none; }
+.hud--shares .hud__stats > .hud__shares-row { display: block; }
+.hud__shares {
+  margin: 2px 0 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--accent);
+  text-align: right;
+  white-space: normal;        /* wrap within the HUD (keeps mobile clear of the dropdown) */
+}
 .hud__apf-row {
   margin-top: 2px;
   padding-top: 6px;
