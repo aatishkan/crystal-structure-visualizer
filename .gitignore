@@ -2,6 +2,17 @@
 .env
 server/.env
 
+# Node / JS tooling
+node_modules/
+
+# Test output & artifacts
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+junit.xml
+*.log
+
 # Python (Phase 2)
 __pycache__/
 *.pyc
